@@ -172,9 +172,13 @@ tyGsOctalCallbackWrite(int minor, const char *buf, size_t len)
     int key;
 
     key = epicsInterruptLock();
-    chan->u.w.thr = *buf;
-    qt->imr[block] |= dev->irqEnable;  /* activate Tx interrupt */
-    regs->u.w.imr = qt->imr[block];             /* enable Tx interrupt */
+    if (len > 0) {
+        chan->u.w.thr = *buf;
+        qt->imr[block] |= dev->irqEnable;   /* activate Tx interrupt */
+    } else {
+        qt->imr[block] &= ~dev->irqEnable;  /* termios flush: (NULL, 0) */
+    }
+    regs->u.w.imr = qt->imr[block];         /* update Tx interrupt mask */
     epicsInterruptUnlock(key);
     return 0;
 }
