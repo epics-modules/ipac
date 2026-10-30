@@ -42,6 +42,7 @@ Copyright (c) 1995-2003 Andrew Johnson
 #include <string.h>
 
 #include <epicsTypes.h>
+#include <epicsStdlib.h>
 #include <errMdef.h>
 #include <devLib.h>
 #include <iocsh.h>
@@ -113,9 +114,9 @@ Description:
     addresses of the various accessible parts of each IP module.
 
 Parameters:
-    The parameter string should comprise a hex number (0x or 0X at the
-    start is now required), optionally followed by a comma and another
-    hex number, and possibly then another comma and a decimal integer.
+    The card I/O address (a hex number needs a leading 0x or 0X) may be
+    followed by a comma and another address, and possibly then another
+    comma and a decimal integer.
     The first number is the I/O base address of the card in the VME A16
     address space (the factory default is 0x6000).  If the second
     number is present without the third number, this is the base
@@ -162,7 +163,8 @@ LOCAL int initialise (
     void **pprivate,
     epicsUInt16 carrier
 ) {
-    int params, status, mSize = 0;
+    int nParams, status = 0;
+    long mSize = 0;
     epicsUInt32 ioBase, mOrig = 0, mBase, mEnd, addr;
     volatile void *ptr;
     char *ioPtr, *mPtr = NULL;
@@ -178,13 +180,35 @@ LOCAL int initialise (
 	/* No params or empty string, use manufacturers default settings */
 	ioBase = 0x6000;
 	mBase = 0xd0000000;
-	params = 2;	/* Pretend, mBase is in A32 space */
+	nParams = 2;	/* Pretend, mBase is in A32 space */
     } else {
-	params = sscanf(cardParams, "%u,%u,%i", &ioBase, &mBase, &mSize);
-	if (params < 1 || params > 3 ||
-	    ioBase > 0xfc00 || ioBase & 0x03ff ||
-	    (params == 2 && mBase & 0x01ffffff) ||
-	    (params == 3 && mBase & 0xff01ffff) ||
+	char *parms;
+
+	if (epicsParseUInt32(cardParams, &ioBase, 0, &parms)) {
+	    return S_IPAC_badAddress;
+	}
+	if (*parms == '\0') {
+	    nParams = 1;
+	} else if (*parms == ',') {
+	    if (epicsParseUInt32(parms + 1, &mBase, 0, &parms)) {
+		return S_IPAC_badAddress;
+	    }
+	    if (*parms == '\0') {
+		nParams = 2;
+	    } else if (*parms == ',') {
+		if (epicsParseLong(parms + 1, &mSize, 0, NULL)) {
+		    return S_IPAC_badAddress;
+		}
+		nParams = 3;
+	    } else {
+		return S_IPAC_badAddress;
+	    }
+	} else {
+	    return S_IPAC_badAddress;
+	}
+	if (ioBase > 0xfc00 || ioBase & 0x03ff ||
+	    (nParams == 2 && mBase & 0x01ffffff) ||
+	    (nParams == 3 && mBase & 0xff01ffff) ||
 	    mSize < 0 || mSize > 2048 || mSize & 63) {
 	    return S_IPAC_badAddress;
 	}
@@ -195,11 +219,10 @@ LOCAL int initialise (
     }
     ioPtr = (char *) ptr;              /* ioPtr points to ioBase in A16 space */
 
-    if (params == 1) {
+    if (nParams == 1) {
 	/* No memory, just the A16 I/O space */
 	mSize = 0;
-	status = OK;
-    } else if (params == 2) {
+    } else if (nParams == 2) {
 	/* A32 space, 8Mb allocated per module */
 	mSize = 8 << 20;
 	status = devRegisterAddress("VIPC616", atVMEA32, mBase,
@@ -215,8 +238,6 @@ LOCAL int initialise (
 					mEnd - mBase, &ptr);
 	    mPtr = (char *) ptr;        /* mPtr points to mBase in A24 space */
 	    mOrig = mBase & ~(mSize * SLOTS - 1);
-	} else {
-	    status = 0;
 	}
     }
     if (status) {

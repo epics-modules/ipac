@@ -40,6 +40,7 @@ Copyright (c) 1995-2003 Andrew Johnson
 #include <string.h>
 
 #include <epicsTypes.h>
+#include <epicsStdlib.h>
 #include <errMdef.h>
 #include <devLib.h>
 #include <iocsh.h>
@@ -93,8 +94,8 @@ Description:
     to the base addresses of the various accessible parts of the IP module.
 
 Parameters:
-    The parameter string should comprise a hex number (0x or 0X at the start
-    is now required) optionally followed by a comma and a decimal integer.
+    The card I/O address (a hex number needs a leading 0x or 0X) may be
+    followed by a comma and a decimal integer.
     The first number is the I/O base address of the card in the VME A16
     address space (the factory default is 0x6000).  If present the second
     number gives the memory space in Kbytes allocated to each IP module.
@@ -134,7 +135,7 @@ LOCAL int initialise (
     void **pprivate,
     epicsUInt16 carrier
 ) {
-    int params, mSize = 0;
+    long mSize = 0;
     epicsUInt32 ioBase, mOrig, mBase, mEnd, addr;
     volatile void *ptr;
     char *ioPtr, *mPtr;
@@ -150,9 +151,19 @@ LOCAL int initialise (
 	/* No params or empty string, use manufacturers default settings */
 	ioBase = 0x6000;
     } else {
-	params = sscanf(cardParams, "%u,%i", &ioBase, &mSize);
-	if (params < 1 || params > 2 ||
-	    ioBase > 0xfe00 || ioBase & 0x01ff ||
+	char *parms;
+
+	if (epicsParseUInt32(cardParams, &ioBase, 0, &parms)) {
+	    return S_IPAC_badAddress;
+	}
+	if (*parms == ',') {
+	    if (epicsParseLong(parms + 1, &mSize, 0, NULL)) {
+		return S_IPAC_badAddress;
+	    }
+	} else if (*parms != '\0') {
+	    return S_IPAC_badAddress;
+	}
+	if (ioBase > 0xfe00 || ioBase & 0x01ff ||
 	    mSize < 0 || mSize > 2048 || mSize & 63) {
 	    return S_IPAC_badAddress;
 	}
