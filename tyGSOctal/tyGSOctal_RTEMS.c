@@ -628,14 +628,24 @@ tyGSOctalDevCreate (
     dev->chan->u.w.cr = 0x05;            /* enable Tx,Rx */
     epicsInterruptUnlock(key);
 
-    /* mark the device as created, and add it to the I/O system */
-    dev->created = 1;
-    sc = rtems_io_register_name(name, tyGsOctalMajor, minor);
-    if (sc != RTEMS_SUCCESSFUL) {
-        printf("rtems_io_register_name(\"%s\", %d, %d) failed: %s\n",
-                    name, (int)tyGsOctalMajor, minor, rtems_status_text(sc));
-        return NULL;
+    /* Flat device names belong in the local /dev filesystem. */
+    {
+        char devPath[256];
+        const char *regName = name;
+        if (name[0] != '/') {
+            if (epicsSnprintf(devPath, sizeof devPath, "/dev/%s", name)
+                    >= (int)sizeof devPath)
+                return NULL;
+            regName = devPath;
+        }
+        sc = rtems_io_register_name(regName, tyGsOctalMajor, minor);
+        if (sc != RTEMS_SUCCESSFUL) {
+            printf("rtems_io_register_name(\"%s\", %d, %d) failed: %s\n",
+                        regName, (int)tyGsOctalMajor, minor, rtems_status_text(sc));
+            return NULL;
+        }
     }
+    dev->created = 1;
     return name;
 }
 
@@ -697,10 +707,23 @@ static void tyGSOctalDevCreateCallFunc(const iocshArgBuf *arg)
                        arg[3].ival, arg[4].ival);
 }
 
+/* Match the shared startup script using RTEMS' existing negative-port API. */
+static const iocshArg * const tyGSOctalDevCreateAllArgs[4] = {
+    &tyGSOctalDevCreateArg0, &tyGSOctalDevCreateArg1,
+    &tyGSOctalDevCreateArg3, &tyGSOctalDevCreateArg4};
+static const iocshFuncDef tyGSOctalDevCreateAllFuncDef =
+    {"tyGSOctalDevCreateAll",4,tyGSOctalDevCreateAllArgs};
+static void tyGSOctalDevCreateAllCallFunc(const iocshArgBuf *arg)
+{
+    tyGSOctalDevCreate(arg[0].sval, arg[1].sval, -1,
+                      arg[2].ival, arg[3].ival);
+}
+
 static void tyGSOctalRegistrar(void) {
     iocshRegister(&tyGSOctalDrvFuncDef,tyGSOctalDrvCallFunc);
     iocshRegister(&tyGSOctalReportFuncDef,tyGSOctalReportCallFunc);
     iocshRegister(&tyGSOctalModuleInitFuncDef,tyGSOctalModuleInitCallFunc);
     iocshRegister(&tyGSOctalDevCreateFuncDef,tyGSOctalDevCreateCallFunc);
+    iocshRegister(&tyGSOctalDevCreateAllFuncDef,tyGSOctalDevCreateAllCallFunc);
 }
 epicsExportRegistrar(tyGSOctalRegistrar);
