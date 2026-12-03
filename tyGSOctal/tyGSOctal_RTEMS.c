@@ -628,6 +628,9 @@ tyGSOctalDevCreate (
     dev->chan->u.w.cr = 0x05;            /* enable Tx,Rx */
     epicsInterruptUnlock(key);
 
+    /* mark the device as created, and add it to the I/O system */
+    dev->created = 1;
+
     /* Flat device names belong in the local /dev filesystem. */
     {
         char devPath[256];
@@ -645,7 +648,6 @@ tyGSOctalDevCreate (
             return NULL;
         }
     }
-    dev->created = 1;
     return name;
 }
 
