@@ -8,6 +8,10 @@ HTMLS += tyGSOctalRelease.html
 
 DBD += tyGSOctal.dbd
 
+FILE_TYPE += IOCSH
+INSTALL_IOCSH = $(INSTALL_LOCATION)/iocsh
+IOCSH += tyGSOctal.iocsh
+
 LIBSRCS_vxWorks += tyGSOctal.c
 LIBSRCS_RTEMS += tyGSOctal_RTEMS.c
 
