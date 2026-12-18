@@ -149,18 +149,23 @@ iocshLoad("$(IPAC)/iocsh/tyGSOctal.iocsh", "INSTANCE=MOD5, INT_VEC=0x85, CARRIER
 <p>The RTEMS version of this driver provides a similar set of commands.
 Significant differences are:</p>
 <ol>
-  <li>The devName argument to the tyGSOctalDevCreate command is used to
-    create an entry in the in-memory filesystem. Thus the '/' character
-    takes on special meaning.</li>
-  <li>There is no tyGSOctalDevCreateAll command. The
-    tyGSOctalDevCreate command performs this function when given a port
-    number argument less than zero.</li>
-  <li>There is no tyGSOctalConfig command. The asynSetOption command should
-    be used instead. The RTEMS driver provides standard termios device
-    support so any code compatible with such devices will also work with this
-    driver.
-  <li>The final two arguments (rdBufSize and wrBufSize) to the
-    tyGSOctalDevCreate command are ignored.</li>
+  <li>The <tt>devName</tt> argument to the <tt>tyGSOctalDevCreate</tt> command
+    is used to create an entry in the in-memory filesystem.
+    There the '/' character takes on special meaning, and the device name
+    should be a path in the <tt>/dev/</tt> directory such as
+    <tt>/dev/tyGS0</tt>.</li>
+  <li>There is no <tt>tyGSOctalConfig</tt> command. The <tt>asynSetOption</tt>
+    command should be used instead.
+    The RTEMS driver provides standard termios device support, so any code
+    compatible with such devices will also work with this driver.
+  <li>The final two arguments (<tt>rdBufSize</tt> and <tt>wrBufSize</tt>) to
+    the <tt>tyGSOctalDevCreate</tt> command are ignored.</li>
+  <li>When run on RTEMS 6 or later with EPICS 7.0.12 or beyond the IOCSH
+    thread may not have write permission for the <tt>/dev/</tt> directory.
+    In this case the commands that create device files will need to be run
+    by the RTEMS-specific command <tt>doAsRoot</tt> with the command string
+    to be executed given inside either single- or double-quotes.
+    The synApps <tt>tyGSOctal.iocsh</tt> script does not provide this.</li>
 </ol>
 
 <p></p>

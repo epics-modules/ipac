@@ -15,7 +15,31 @@ for the GE Fanuc Embedded Systems Octal RS232/RS422/RS485 IndustryPack modules
 since this driver was merged into the unbundled EPICS ipac support area. Version
 numbers refer to the release of the ipac support software as a whole. The
 earliest version appears at the bottom, with more recent releases above
-it.</P><HR>
+it.</P>
+
+<HR>
+<H2>Version 2.17</H2>
+
+<P>Added:</P>
+
+<UL>
+<LI>The IOCSH command <tt>tyGSOctalDevCreateAll</tt> now exists for the RTEMS
+version of this driver.</LI>
+</UL>
+
+<P>Changed:</P>
+
+<UL>
+
+<LI>The RTEMS driver has been updated to build with RTEMS 6 and later.
+If the device name given doesn't start with a <tt>/</tt> character
+on RTEMS, the string <tt>/dev/</tt> will be prefixed to the name
+given.</LI>
+
+<LI>The RTEMS driver received protection from a transmit interrupt storm
+in the event of a zero-length write or flush operation.</LI>
+
+</UL>
 
 <HR>
 <H2>Version 2.14</H2>
